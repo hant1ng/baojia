@@ -309,6 +309,32 @@
     }
     return c;
   }
+  /* 固定客户：以 customers.js 为准，每次打开都合并进客户列表（置顶、带 ★，不受清缓存影响） */
+  function applyPresets(s) {
+    var list = Array.isArray(window.PRESET_CUSTOMERS) ? window.PRESET_CUSTOMERS : [];
+    var presets = [];
+    list.forEach(function (p, i) {
+      if (!p || !String(p.name || '').trim()) return;
+      presets.push({
+        id: 'preset:' + (p.id || i),
+        name: String(p.name),
+        address: String(p.address || ''),
+        contact: String(p.contact || ''),
+        phone: String(p.phone || ''),
+        preset: true
+      });
+    });
+    // 旧的固定客户副本一律丢弃，换成文件里的最新内容（文件里删掉的客户也会随之消失）
+    var rest = s.customers.filter(function (c) { return !c.preset; });
+    s.customers = presets.concat(rest);
+    if (!s.customers.length) s.customers.push({ id: uid(), name: '', address: '', contact: '', phone: '' });
+    if (!s.customers.some(function (c) { return c.id === s.activeCustomerId; })) {
+      s.activeCustomerId = s.customers[0].id;
+    }
+  }
+  function customerLabel(c) {
+    return (c.preset ? '★ ' : '') + (c.name || '（未命名客户）');
+  }
   function pasteFields() {
     return state.showDelivery
       ? ALL_PASTE_FIELDS.slice()
@@ -327,7 +353,7 @@
     obj[parts[1]] = value;
     if (path === 'cust.name') {
       var opt = document.querySelector('#customer-select option[value="' + state.activeCustomerId + '"]');
-      if (opt) opt.textContent = value || '（未命名客户）';
+      if (opt) opt.textContent = customerLabel(obj);
     }
   }
 
@@ -505,7 +531,7 @@
   function renderCustomerOptions() {
     var sel = document.getElementById('customer-select');
     sel.innerHTML = state.customers.map(function (c) {
-      return '<option value="' + esc(c.id) + '">' + esc(c.name || '（未命名客户）') + '</option>';
+      return '<option value="' + esc(c.id) + '">' + esc(customerLabel(c)) + '</option>';
     }).join('');
     sel.value = state.activeCustomerId;
   }
@@ -539,6 +565,7 @@
     });
     document.getElementById('btn-customer-delete').addEventListener('click', function () {
       var c = ensureCustomer();
+      if (c.preset) { toast('★ 固定客户来自 customers.js，请在该文件中删除'); return; }
       if (!confirm('确定删除客户「' + (c.name || '未命名客户') + '」？')) return;
       state.customers = state.customers.filter(function (x) { return x.id !== c.id; });
       if (!state.customers.length) state.customers.push({ id: uid(), name: '', address: '', contact: '', phone: '' });
@@ -881,6 +908,7 @@
     document.getElementById('btn-sample').addEventListener('click', function () {
       if (!confirm('载入示例数据将覆盖当前内容，确定继续？')) return;
       state = sampleState();
+      applyPresets(state);
       syncAll();
       saveState();
       toast('示例数据已载入');
@@ -888,6 +916,7 @@
     document.getElementById('btn-clear').addEventListener('click', function () {
       if (!confirm('确定清空全部数据？此操作不可恢复。')) return;
       state = emptyState();
+      applyPresets(state);
       syncAll();
       saveState();
       toast('已清空');
@@ -923,6 +952,7 @@
 
   document.addEventListener('DOMContentLoaded', function () {
     state = loadState();
+    applyPresets(state);
     bindAll();
     syncAll();
     applyZoom();

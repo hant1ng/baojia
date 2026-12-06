@@ -75,7 +75,7 @@
         <label class="field">联系人<input type="text" data-bind="cust.contact" placeholder="客户联系人"></label>
         <label class="field">联系电话<input type="text" data-bind="cust.phone" placeholder="客户电话"></label>
       </div>
-      <p class="hint">修改客户字段后点击“保存客户”即写入本地存储；下次打开可直接从下拉框选择。</p>
+      <p class="hint">修改客户字段后点击“保存客户”即写入本地存储；下次打开可直接从下拉框选择。带 ★ 的是固定客户（来自 customers.js）：不受清缓存影响，页面里的修改刷新后会恢复，想永久修改请编辑 customers.js。</p>
     </div>
 
     <div class="card">
@@ -188,6 +188,7 @@
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script src="assets/seal.b64.js"></script>
+<script src="customers.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
