@@ -20,6 +20,8 @@
   var state;
   var zoomLevel = 1;
   var saveTimer = null;
+  var saveFailed = false;
+  var previewRaf = 0;
   var toastTimer = null;
 
   /* ---------- 工具 ---------- */
@@ -37,6 +39,15 @@
   function money(n) {
     var v = Number(n) || 0;
     return '¥' + v.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  // 四舍五入到分；加极小偏移以避免 1.005 → 1.00 这类浮点误差
+  function round2(n) {
+    var v = Number(n) || 0;
+    return Math.round((v + (v < 0 ? -1e-9 : 1e-9)) * 100) / 100;
+  }
+  // 单行金额：数量 × 单价，按行取整到分，保证“明细合计 = 不含税金额”
+  function lineAmount(r) {
+    return round2((Number(r.qty) || 0) * (Number(r.price) || 0));
   }
   // 去掉值前后的空白（含半角/全角空格、制表符、换行），避免页脚"地址："后出现多余空格
   function trimVal(v) {
@@ -154,14 +165,17 @@
     var def = loadDefaults();
     var days = Number(def.validDays);
     if (!isFinite(days)) days = 1;
+    // 必须让 activeCustomerId 指向这个初始客户，否则 ensureCustomer() 会再额外新建一个空客户，
+    // 导致首次打开 / 点“清空”后下拉框里出现两个“（未命名客户）”。
+    var firstCustomer = { id: uid(), name: '', address: '', contact: '', phone: '' };
     return {
       seller: {
         company: def.company || '', address: def.address || '', contact: def.contact || '',
         phone: def.phone || '', bank: def.bank || '', account: def.account || '',
         tax: def.tax || '', website: def.website || '', email: def.email || ''
       },
-      customers: [{ id: uid(), name: '', address: '', contact: '', phone: '' }],
-      activeCustomerId: '',
+      customers: [firstCustomer],
+      activeCustomerId: firstCustomer.id,
       doc: {
         no: stampNo(),
         date: todayISO(),
@@ -263,20 +277,28 @@
     return base;
   }
   function saveState(silent) {
+    var el = document.getElementById('save-status');
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (saveFailed) { saveFailed = false; el.textContent = '自动保存已开启'; }
       if (!silent) flashSaved();
     } catch (e) {
-      if (!silent) {
-        var el = document.getElementById('save-status');
-        el.textContent = '本地存储不可用';
-        toast('当前浏览器不允许本地存储，数据仅保留在本次会话');
+      // 自动保存（silent）失败也要提醒一次，否则图片过大超出配额时用户会在毫无察觉下丢数据
+      el.textContent = '⚠ 未能保存到本地';
+      if (!silent || !saveFailed) {
+        toast('无法保存到浏览器本地（可能图片过大或浏览器禁用了存储），数据仅保留在本次会话');
       }
+      saveFailed = true;
     }
   }
   function scheduleSave() {
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(function () { saveState(true); }, 250);
+    saveTimer = setTimeout(function () { saveTimer = null; saveState(true); }, 250);
+  }
+  // 预览重绘合并到下一帧：连续输入时只重建一次 DOM（预览里含 base64 的 Logo/公章，逐键重建很卡）
+  function schedulePreview() {
+    if (previewRaf) return;
+    previewRaf = requestAnimationFrame(function () { previewRaf = 0; renderPreview(); });
   }
   function ensureCustomer() {
     var c = state.customers.find(function (x) { return x.id === state.activeCustomerId; });
@@ -312,12 +334,12 @@
   /* ---------- 计算 ---------- */
   function computeTotals() {
     var subtotal = 0;
-    state.items.forEach(function (r) {
-      subtotal += (Number(r.qty) || 0) * (Number(r.price) || 0);
-    });
+    state.items.forEach(function (r) { subtotal += lineAmount(r); });
+    subtotal = round2(subtotal);
     var rate = Number(state.doc.taxRate) || 0;
-    var tax = subtotal * rate / 100;
-    return { subtotal: subtotal, tax: tax, total: subtotal + tax, rate: rate };
+    // 税额取整到分后再相加，页面上“不含税金额 + 税额 = 含税合计”始终对得上
+    var tax = round2(subtotal * rate / 100);
+    return { subtotal: subtotal, tax: tax, total: round2(subtotal + tax), rate: rate };
   }
   function updateTotalsUI(t) {
     document.getElementById('t-subtotal').textContent = money(t.subtotal);
@@ -347,7 +369,7 @@
         '<td><input type="text" data-f="unit" value="' + esc(r.unit) + '" placeholder="个"></td>' +
         '<td><input type="number" data-f="qty" value="' + esc(r.qty) + '" min="0" step="any" placeholder="0"></td>' +
         '<td><input type="number" data-f="price" value="' + esc(r.price) + '" min="0" step="any" placeholder="0.00"></td>' +
-        '<td class="amt-cell">' + money((Number(r.qty) || 0) * (Number(r.price) || 0)) + '</td>' +
+        '<td class="amt-cell">' + money(lineAmount(r)) + '</td>' +
         '<td class="delivery-col"><input type="text" data-f="delivery" value="' + esc(r.delivery) + '" placeholder="交期"></td>' +
         '<td><input type="text" data-f="remark" value="' + esc(r.remark) + '" placeholder="备注"></td>' +
         '<td><button type="button" class="row-del" title="删除此行">×</button></td>' +
@@ -365,11 +387,11 @@
       var v = input.value;
       state.items[i][f] = (f === 'qty' || f === 'price') ? (v === '' ? '' : v) : v;
       if (f === 'qty' || f === 'price') {
-        tr.querySelector('.amt-cell').textContent = money((Number(state.items[i].qty) || 0) * (Number(state.items[i].price) || 0));
+        tr.querySelector('.amt-cell').textContent = money(lineAmount(state.items[i]));
       }
       var t = computeTotals();
       updateTotalsUI(t);
-      renderPreview();
+      schedulePreview();
       scheduleSave();
     });
 
@@ -534,7 +556,7 @@
     var page = document.getElementById('quote-page');
     var s = state.seller, d = state.doc, c = ensureCustomer();
     var t = computeTotals();
-    var sealSrc = state.sealData || DEFAULT_SEAL;
+    var sealSrc = esc(state.sealData || DEFAULT_SEAL);
 
     var displayItems = state.items.filter(function (r) {
       return String(r.name || '').trim() || String(r.model || '').trim() || String(r.custNo || '').trim() ||
@@ -543,7 +565,7 @@
     if (!displayItems.length) displayItems = [{}];
 
     var rows = displayItems.map(function (r, i) {
-      var amt = (Number(r.qty) || 0) * (Number(r.price) || 0);
+      var amt = lineAmount(r);
       return '<tr>' +
         '<td>' + (i + 1) + '</td>' +
         '<td>' + esc(r.custNo) + '</td>' +
@@ -563,7 +585,7 @@
     page.innerHTML =
       '<div class="quote-header">' +
         '<div class="quote-brand">' +
-          (state.logoData ? '<img class="quote-logo" src="' + state.logoData + '" alt="Logo" style="width:' + state.logoWidth + 'mm;max-height:' + state.logoHeight + 'mm;">' : '') +
+          (state.logoData ? '<img class="quote-logo" src="' + esc(state.logoData) + '" alt="Logo" style="width:' + Number(state.logoWidth) + 'mm;max-height:' + Number(state.logoHeight) + 'mm;">' : '') +
           '<div class="quote-brand-text"><div class="quote-company">' + esc(s.company || '公司名称') + '</div>' +
           '<div class="quote-company-sub">' + esc(s.address || '') + '</div></div>' +
         '</div>' +
@@ -654,11 +676,13 @@
       if (!/^image\//.test(f.type)) { toast('请选择 PNG 图片文件'); return; }
       var reader = new FileReader();
       reader.onload = function (ev) {
-        state.sealData = ev.target.result;
-        thumb.src = state.sealData;
-        renderPreview();
-        saveState();
-        toast('公章已更新（已保存到本地）');
+        shrinkImage(ev.target.result, 800, function (small) {
+          state.sealData = small;
+          thumb.src = state.sealData;
+          renderPreview();
+          saveState();
+          toast('公章已更新（已保存到本地）');
+        });
       };
       reader.readAsDataURL(f);
     });
@@ -697,6 +721,27 @@
     var reader = new FileReader();
     reader.onload = function (ev) { cb(ev.target.result); };
     reader.readAsDataURL(file);
+  }
+  /* 超大图片等比缩小（保留透明通道）：避免 base64 撑爆 localStorage 配额，也减轻每次重绘的负担 */
+  function shrinkImage(dataUrl, maxDim, cb) {
+    var img = new Image();
+    img.onload = function () {
+      var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+      var scale = Math.min(1, maxDim / Math.max(w, h));
+      if (!(scale < 1)) { cb(dataUrl); return; }
+      try {
+        var c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(w * scale));
+        c.height = Math.max(1, Math.round(h * scale));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        cb(c.toDataURL('image/png'));
+      } catch (e) {
+        console.warn('缩小图片失败', e);
+        cb(dataUrl);
+      }
+    };
+    img.onerror = function () { cb(dataUrl); };
+    img.src = dataUrl;
   }
   /* 自动裁掉图片四周的纯白/透明边，避免 logo 被大片留白“缩小” */
   function trimLogo(dataUrl, cb) {
@@ -745,13 +790,15 @@
     fileInput.addEventListener('change', function () {
       var f = fileInput.files && fileInput.files[0];
       readImage(f, function (dataUrl) {
-        trimLogo(dataUrl, function (cropped) {
-          state.logoData = cropped;
-          state.logoTrimmed = true;
-          updateLogoUI();
-          renderPreview();
-          saveState();
-          toast('Logo 已更新，四周白边已自动去除');
+        shrinkImage(dataUrl, 1200, function (small) {
+          trimLogo(small, function (cropped) {
+            state.logoData = cropped;
+            state.logoTrimmed = true;
+            updateLogoUI();
+            renderPreview();
+            saveState();
+            toast('Logo 已更新，四周白边已自动去除');
+          });
         });
       });
     });
@@ -769,13 +816,13 @@
     document.getElementById('logo-width').addEventListener('input', function () {
       state.logoWidth = Number(this.value);
       document.getElementById('logo-width-val').textContent = state.logoWidth + 'mm';
-      renderPreview();
+      schedulePreview();
       scheduleSave();
     });
     document.getElementById('logo-height').addEventListener('input', function () {
       state.logoHeight = Number(this.value);
       document.getElementById('logo-height-val').textContent = state.logoHeight + 'mm';
-      renderPreview();
+      schedulePreview();
       scheduleSave();
     });
     document.getElementById('btn-logo-reset').addEventListener('click', function () {
@@ -792,17 +839,23 @@
   function safeFileName(name) {
     return String(name || '报价单').replace(/[\\/:*?"<>|\r\n]/g, '_').slice(0, 60);
   }
-  function nextFrame() {
-    return new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(r); }); });
-  }
   function printQuotation() {
+    renderPreview(); // 先同步刷新，避免有尚未合并的待绘制内容
+    // 浏览器“另存为 PDF”默认用页面标题当文件名，临时改成“报价单_客户_单号”，打印结束后还原
+    var oldTitle = document.title;
+    var restore = function () {
+      document.title = oldTitle;
+      window.removeEventListener('afterprint', restore);
+    };
+    document.title = safeFileName('报价单_' + (ensureCustomer().name || '客户') + '_' + (state.doc.no || '未编号'));
+    window.addEventListener('afterprint', restore);
     window.print();
   }
   function downloadPdf() {
     // 使用原报价单 HTML + CSS 直接打印为 PDF。
     // 这样 PDF 与实时预览共用同一套表格列宽、边框、间距、Logo、公章和签章布局，
     // 浏览器会输出矢量文字，支持选择、复制和搜索。
-    window.print();
+    printQuotation();
   }
 
   /* ---------- 初始化 ---------- */
@@ -812,7 +865,7 @@
       el.value = getBound(path) || '';
       el.addEventListener('input', function () {
         setBound(path, el.value);
-        renderPreview();
+        schedulePreview();
         scheduleSave();
       });
     });
@@ -848,6 +901,10 @@
     });
     document.getElementById('zoom-fit').addEventListener('click', fitZoom);
     window.addEventListener('resize', fitZoom);
+    // 关闭/切走页面时立即落盘，避免 250ms 防抖窗口内的最后一次输入丢失
+    window.addEventListener('pagehide', function () {
+      if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; saveState(true); }
+    });
   }
   function syncAll() {
     document.querySelectorAll('[data-bind]').forEach(function (el) {
