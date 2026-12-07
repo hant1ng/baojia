@@ -81,7 +81,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* ========== 主布局 ========== */
 .app-main {
   display: grid;
-  grid-template-columns: minmax(430px, 520px) minmax(0, 1fr);
+  grid-template-columns: minmax(460px, 560px) minmax(0, 1fr);
   gap: 18px;
   padding: 18px 22px 40px;
   align-items: start;
@@ -159,39 +159,51 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .logo-size-row b { min-width: 40px; text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }
 .logo-actions { display: flex; gap: 6px; }
 
-/* 明细编辑表 */
-.items-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
-.items-editor { width: 100%; border-collapse: collapse; min-width: 920px; font-size: 12px; }
-.items-editor th {
-  background: #f7f9fc; color: #475569; font-weight: 600;
-  text-align: left; padding: 8px 6px;
-  border-bottom: 1px solid var(--line); white-space: nowrap;
+/* 明细编辑表：每个商品一张“卡片”，三行排版，不需要横向滚动条。
+   DOM 顺序 = 视觉阅读顺序（Tab 键依次：料号→品名→型号→单位→数量→单价→交期→备注），与旧版一致。 */
+.items-wrap { overflow: visible; border: 0; border-radius: 0; }
+.items-editor { width: 100%; min-width: 0; display: block; border-collapse: separate; font-size: 12px; }
+.items-editor thead { display: none; }
+.items-editor tbody { display: block; }
+.items-editor tr {
+  display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px;
+  padding: 10px; margin-bottom: 8px; background: #fff;
+  border: 1px solid var(--line); border-radius: 8px;
 }
-.items-editor td { padding: 5px 4px; border-bottom: 1px solid #eef1f6; vertical-align: middle; }
-.items-editor tr:last-child td { border-bottom: 0; }
+.items-editor tr:hover { border-color: #cbd5e1; }
+.items-editor tr:focus-within { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(37,99,235,.08); }
+.items-editor td { display: block; padding: 0; border: 0; min-width: 0; }
+.items-editor td[data-l]::before {
+  content: attr(data-l); display: block; margin-bottom: 3px;
+  font-size: 11px; color: var(--muted); white-space: nowrap;
+}
 .items-editor input {
-  width: 100%; border: 1px solid transparent; border-radius: 5px;
-  padding: 6px 6px; background: transparent; font-size: 12px; outline: none;
+  width: 100%; border: 1px solid #dbe1ea; border-radius: 6px;
+  padding: 7px 8px; background: #fff; font-size: 13px; outline: none;
 }
-.items-editor input:hover { border-color: #e2e8f0; background: #fff; }
-.items-editor input:focus { border-color: var(--primary); background: #fff; box-shadow: 0 0 0 2px rgba(37,99,235,.1); }
+.items-editor input:hover { border-color: #b8c2d1; }
+.items-editor input:focus { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(37,99,235,.12); }
 .items-editor input[type=number] { text-align: right; -moz-appearance: textfield; }
 .items-editor input[type=number]::-webkit-outer-spin-button,
 .items-editor input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-.items-editor .col-idx { width: 28px; text-align: center; color: var(--muted); }
-.items-editor .col-custno { width: 100px; }
-.items-editor .col-name { width: 110px; }
-.items-editor .col-model { width: 125px; }
-.items-editor .col-unit { width: 48px; }
-.items-editor .col-qty { width: 56px; }
-.items-editor .col-price { width: 78px; }
-.items-editor .col-amt { width: 86px; }
-.items-editor .col-delivery { width: 92px; }
-.items-editor .col-remark { width: 120px; }
-.items-editor .col-op { width: 28px; }
+/* 第 1 行：序号 + 料号 + 品名 + 型号 */
+.items-editor .row-idx { grid-column: span 1; align-self: end; padding-bottom: 8px; text-align: center; color: var(--muted); font-weight: 600; }
+.items-editor .c-custno { grid-column: span 3; }
+.items-editor .c-name { grid-column: span 4; }
+.items-editor .c-model { grid-column: span 4; }
+/* 第 2 行：单位 + 数量 + 单价 + 金额 */
+.items-editor .c-unit { grid-column: span 2; }
+.items-editor .c-qty { grid-column: span 3; }
+.items-editor .c-price { grid-column: span 3; }
+.items-editor .amt-cell { grid-column: span 4; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; color: #111827; }
+.items-editor .amt-cell::before { text-align: right; }
+.items-editor .amt-cell { padding-top: 0; }
+/* 第 3 行：交期 + 备注 + 删除 */
+.items-editor .c-delivery { grid-column: span 4; }
+.items-editor .c-remark { grid-column: span 7; }
+.items-editor .c-op { grid-column: span 1; align-self: end; justify-self: end; }
 .items-editor.hide-delivery .delivery-col { display: none; }
-.items-editor .row-idx { text-align: center; color: var(--muted); }
-.items-editor .amt-cell { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; color: #111827; padding-right: 8px; }
+.items-editor.hide-delivery .c-remark { grid-column: span 11; }
 .row-del {
   border: 0; background: transparent; color: #ef4444; cursor: pointer;
   font-size: 16px; line-height: 1; padding: 4px; border-radius: 4px;

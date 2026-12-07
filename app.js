@@ -389,16 +389,16 @@
     body.innerHTML = state.items.map(function (r, i) {
       return '<tr data-i="' + i + '">' +
         '<td class="row-idx">' + (i + 1) + '</td>' +
-        '<td><input type="text" data-f="custNo" value="' + esc(r.custNo) + '" placeholder="客户料号"></td>' +
-        '<td><input type="text" data-f="name" value="' + esc(r.name) + '" placeholder="品名"></td>' +
-        '<td><input type="text" data-f="model" value="' + esc(r.model) + '" placeholder="型号"></td>' +
-        '<td><input type="text" data-f="unit" value="' + esc(r.unit) + '" placeholder="个"></td>' +
-        '<td><input type="number" data-f="qty" value="' + esc(r.qty) + '" min="0" step="any" placeholder="0"></td>' +
-        '<td><input type="number" data-f="price" value="' + esc(r.price) + '" min="0" step="any" placeholder="0.00"></td>' +
-        '<td class="amt-cell">' + money(lineAmount(r)) + '</td>' +
-        '<td class="delivery-col"><input type="text" data-f="delivery" value="' + esc(r.delivery) + '" placeholder="交期"></td>' +
-        '<td><input type="text" data-f="remark" value="' + esc(r.remark) + '" placeholder="备注"></td>' +
-        '<td><button type="button" class="row-del" title="删除此行">×</button></td>' +
+        '<td class="c-custno" data-l="客户料号"><input type="text" data-f="custNo" value="' + esc(r.custNo) + '" placeholder="客户料号"></td>' +
+        '<td class="c-name" data-l="品名"><input type="text" data-f="name" value="' + esc(r.name) + '" placeholder="品名"></td>' +
+        '<td class="c-model" data-l="型号规格"><input type="text" data-f="model" value="' + esc(r.model) + '" placeholder="型号"></td>' +
+        '<td class="c-unit" data-l="单位"><input type="text" data-f="unit" value="' + esc(r.unit) + '" placeholder="个"></td>' +
+        '<td class="c-qty" data-l="数量"><input type="number" data-f="qty" value="' + esc(r.qty) + '" min="0" step="any" placeholder="0"></td>' +
+        '<td class="c-price" data-l="单价 (¥)"><input type="number" data-f="price" value="' + esc(r.price) + '" min="0" step="any" placeholder="0.00"></td>' +
+        '<td class="amt-cell" data-l="金额 (¥)">' + money(lineAmount(r)) + '</td>' +
+        '<td class="delivery-col c-delivery" data-l="交期"><input type="text" data-f="delivery" value="' + esc(r.delivery) + '" placeholder="交期"></td>' +
+        '<td class="c-remark" data-l="备注"><input type="text" data-f="remark" value="' + esc(r.remark) + '" placeholder="备注"></td>' +
+        '<td class="c-op"><button type="button" class="row-del" title="删除此行">×</button></td>' +
         '</tr>';
     }).join('');
   }
