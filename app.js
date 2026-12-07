@@ -40,6 +40,13 @@
     var v = Number(n) || 0;
     return '¥' + v.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
+  // 单价显示：至少 2 位、最多 4 位小数，避免 0.125 在报价单上被显示成 0.13（而金额仍按 0.125 计算）
+  function fmtPrice(v) {
+    if (v === '' || v == null) return '';
+    var n = Number(v);
+    if (!isFinite(n)) return String(v);
+    return n.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+  }
   // 四舍五入到分；加极小偏移以避免 1.005 → 1.00 这类浮点误差
   function round2(n) {
     var v = Number(n) || 0;
@@ -421,6 +428,24 @@
       scheduleSave();
     });
 
+    /* 回车跳到下一行的同一列（最后一行则新增一行），连续录入更快 */
+    body.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+      var input = e.target.closest('input[data-f]');
+      if (!input) return;
+      e.preventDefault();
+      var tr = input.closest('tr');
+      var i = Number(tr.getAttribute('data-i'));
+      var f = input.getAttribute('data-f');
+      if (i === state.items.length - 1) {
+        state.items.push(emptyItem());
+        renderItems();
+      }
+      var next = body.querySelectorAll('tr')[i + 1];
+      var target = next && next.querySelector('input[data-f="' + f + '"]');
+      if (target) { target.focus(); if (target.select) target.select(); }
+    });
+
     /* 整块粘贴：支持从 Excel 复制 N 列 × N 行，按字段顺序填入 */
     body.addEventListener('paste', function (e) {
       var cb = e.clipboardData || window.clipboardData;
@@ -600,7 +625,7 @@
         '<td class="left">' + esc(r.model) + '</td>' +
         '<td>' + esc(r.unit) + '</td>' +
         '<td>' + esc(r.qty) + '</td>' +
-        '<td class="right">' + esc(r.price === '' || r.price == null ? '' : money(r.price).slice(1)) + '</td>' +
+        '<td class="right">' + esc(fmtPrice(r.price)) + '</td>' +
         '<td class="right">' + money(amt).slice(1) + '</td>' +
         (state.showDelivery ? '<td>' + esc(r.delivery) + '</td>' : '') +
         '<td class="left">' + esc(r.remark) + '</td>' +
@@ -609,7 +634,12 @@
 
     var taxText = t.rate ? t.rate + '%' : '—';
 
+    // 外层 frame：打印时 @page 边距为 0（浏览器因此不再打印日期/网址/页码），
+    // 靠 thead/tfoot 这两段会在每一页重复的空白来保留上下边距。屏幕上不起作用。
     page.innerHTML =
+      '<table class="print-frame"><thead><tr><td><div class="pf-gap"></div></td></tr></thead>' +
+      '<tfoot><tr><td><div class="pf-gap"></div></td></tr></tfoot>' +
+      '<tbody><tr><td>' +
       '<div class="quote-header">' +
         '<div class="quote-brand">' +
           (state.logoData ? '<img class="quote-logo" src="' + esc(state.logoData) + '" alt="Logo" style="width:' + Number(state.logoWidth) + 'mm;max-height:' + Number(state.logoHeight) + 'mm;">' : '') +
@@ -675,7 +705,8 @@
           (trimVal(s.email) ? '　邮箱：' + esc(trimVal(s.email)) : '') + '</div>' +
         '<div>开户行：' + esc(trimVal(s.bank)) +
           (trimVal(s.tax) ? '　税号：' + esc(trimVal(s.tax)) : '') + '<br>账号：' + esc(trimVal(s.account)) + '</div>' +
-      '</div>';
+      '</div>' +
+      '</td></tr></tbody></table>';
 
     updateTotalsUI(t);
   }
@@ -878,12 +909,6 @@
     window.addEventListener('afterprint', restore);
     window.print();
   }
-  function downloadPdf() {
-    // 使用原报价单 HTML + CSS 直接打印为 PDF。
-    // 这样 PDF 与实时预览共用同一套表格列宽、边框、间距、Logo、公章和签章布局，
-    // 浏览器会输出矢量文字，支持选择、复制和搜索。
-    printQuotation();
-  }
 
   /* ---------- 初始化 ---------- */
   function bindAll() {
@@ -904,7 +929,6 @@
     bindDeliveryToggle();
 
     document.getElementById('btn-print').addEventListener('click', printQuotation);
-    document.getElementById('btn-pdf').addEventListener('click', downloadPdf);
     document.getElementById('btn-sample').addEventListener('click', function () {
       if (!confirm('载入示例数据将覆盖当前内容，确定继续？')) return;
       state = sampleState();
@@ -931,8 +955,12 @@
     document.getElementById('zoom-fit').addEventListener('click', fitZoom);
     window.addEventListener('resize', fitZoom);
     // 关闭/切走页面时立即落盘，避免 250ms 防抖窗口内的最后一次输入丢失
-    window.addEventListener('pagehide', function () {
+    function flushSave() {
       if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; saveState(true); }
+    }
+    window.addEventListener('pagehide', flushSave);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') flushSave();
     });
   }
   function syncAll() {

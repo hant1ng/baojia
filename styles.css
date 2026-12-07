@@ -388,7 +388,17 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* ========== 打印：严格的 A4 板式 ========== */
 @media print {
-  @page { size: A4 landscape; margin: 10mm 12mm; }
+  /* 边距为 0：浏览器没有页边区域可放页眉页脚，因此不会再印出日期、网址、页码。
+     实际留白由 .print-frame 的左右内边距和每页重复的 thead/tfoot 空白提供。 */
+  @page { size: A4 landscape; margin: 0; }
+  .print-frame { display: table !important; width: 100%; border-collapse: collapse; padding: 0; }
+  .print-frame > thead { display: table-header-group !important; }
+  .print-frame > tfoot { display: table-footer-group !important; }
+  .print-frame > tbody { display: table-row-group !important; }
+  .print-frame > thead > tr, .print-frame > tfoot > tr { display: table-row !important; }
+  .print-frame > tbody > tr { display: table-row !important; break-inside: auto !important; page-break-inside: auto !important; }
+  .print-frame > thead > tr > td, .print-frame > tfoot > tr > td, .print-frame > tbody > tr > td { display: table-cell !important; padding: 0 12mm !important; border: 0 !important; }
+  .print-frame .pf-gap { height: 10mm; }
   html, body {
     background: #fff !important;
     height: auto !important;
@@ -435,3 +445,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
   line-height: 1.4;
   vertical-align: middle;
 }
+
+
+/* ========== 打印外框（屏幕上不改变任何布局） ========== */
+.print-frame, .print-frame > thead, .print-frame > tfoot, .print-frame > tbody,
+.print-frame > thead > tr, .print-frame > tfoot > tr, .print-frame > tbody > tr,
+.print-frame > thead > tr > td, .print-frame > tfoot > tr > td, .print-frame > tbody > tr > td { display: block; }
+.print-frame > thead, .print-frame > tfoot { display: none; }
