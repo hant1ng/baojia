@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>报价单生成器</title>
-  <link rel="stylesheet" href="styles.css?v=1.1.6">
+  <link rel="stylesheet" href="styles.css?v=1.1.7">
 </head>
 <body>
 
@@ -12,7 +12,7 @@
   <div class="brand">
     <div class="brand-mark">报</div>
     <div class="brand-text">
-      <h1>报价单生成器 <span class="app-version">v1.1.6</span></h1>
+      <h1>报价单生成器 <span class="app-version">v1.1.7</span></h1>
       <p>填写信息，一键生成排版工整、可直接打印的 A4 报价单</p>
     </div>
   </div>
@@ -29,8 +29,8 @@
   <!-- ============ 编辑区 ============ -->
   <section class="editor-panel no-print">
 
-    <div class="card">
-      <h2 class="card-title"><span class="step">1</span> 我方公司信息 <small>显示在页眉与页脚</small></h2>
+    <details class="card fold" data-fold="1">
+      <summary><h2 class="card-title"><span class="step">1</span> 我方公司信息 <small>显示在页眉与页脚</small></h2></summary>
       <div class="grid-2">
         <label class="field span-2">公司名称<input type="text" data-bind="seller.company" placeholder="例如：示例科技有限公司"></label>
         <label class="field span-2">公司地址<input type="text" data-bind="seller.address" placeholder="例如：XX市XX区XX路XX号"></label>
@@ -58,7 +58,7 @@
           </div>
         </div>
       </div>
-    </div>
+    </details>
 
     <div class="card">
       <h2 class="card-title"><span class="step">2</span> 客户信息 <small>可保存多个客户，随时切换</small></h2>
@@ -122,13 +122,13 @@
       </div>
     </div>
 
-    <div class="card">
-      <h2 class="card-title"><span class="step">5</span> 备注与条款</h2>
+    <details class="card fold" data-fold="5">
+      <summary><h2 class="card-title"><span class="step">5</span> 备注与条款</h2></summary>
       <label class="field">备注内容<textarea data-bind="doc.remark" rows="4" placeholder="例如：1. 报价有效期30天；2. 付款方式：款到发货；3. 以上价格含税/不含税……"></textarea></label>
-    </div>
+    </details>
 
-    <div class="card">
-      <h2 class="card-title"><span class="step">6</span> 公章设置</h2>
+    <details class="card fold" data-fold="6">
+      <summary><h2 class="card-title"><span class="step">6</span> 公章设置</h2></summary>
       <div class="seal-controls">
         <img id="seal-thumb" class="seal-thumb" alt="公章预览">
         <div>
@@ -137,10 +137,10 @@
           <button id="btn-seal-reset" class="btn btn-mini">恢复默认样章</button>
         </div>
       </div>
-    </div>
+    </details>
 
-    <div class="card">
-      <h2 class="card-title"><span class="step">7</span> 默认值设置 <small>新建/清空时套用</small></h2>
+    <details class="card fold" data-fold="7">
+      <summary><h2 class="card-title"><span class="step">7</span> 默认值设置 <small>新建/清空时套用</small></h2></summary>
       <p class="hint" style="margin:0 0 10px">在这里设置“我方信息”“备注与条款”的默认内容。保存后，点“清空”或首次打开时会带出这些内容；报价单号每次新建自动生成“年月日时分秒”。</p>
       <div class="grid-2">
         <label class="field span-2">默认公司名称<input type="text" data-def="company" placeholder="例如：示例科技有限公司"></label>
@@ -160,7 +160,7 @@
         <button id="btn-save-defaults" class="btn btn-mini primary">保存默认值</button>
         <button id="btn-clear-defaults" class="btn btn-mini danger">清除默认值</button>
       </div>
-    </div>
+    </details>
 
   </section>
 
@@ -186,8 +186,8 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/seal.b64.js?v=1.1.6"></script>
-<script src="customers.js?v=1.1.6"></script>
-<script src="app.js?v=1.1.6"></script>
+<script src="assets/seal.b64.js?v=1.1.7"></script>
+<script src="customers.js?v=1.1.7"></script>
+<script src="app.js?v=1.1.7"></script>
 </body>
 </html>

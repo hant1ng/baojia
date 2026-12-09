@@ -452,3 +452,17 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .print-frame > thead > tr, .print-frame > tfoot > tr, .print-frame > tbody > tr,
 .print-frame > thead > tr > td, .print-frame > tfoot > tr > td, .print-frame > tbody > tr > td { display: block; }
 .print-frame > thead, .print-frame > tfoot { display: none; }
+
+
+/* ========== 可折叠卡片（不常改动的设置，默认收起） ========== */
+details.fold > summary { list-style: none; cursor: pointer; user-select: none; position: relative; padding-right: 26px; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary .card-title { margin: 0; }
+details.fold > summary::after {
+  content: ''; position: absolute; right: 4px; top: 50%; width: 7px; height: 7px;
+  border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted);
+  transform: translateY(-70%) rotate(45deg); transition: transform .15s;
+}
+details.fold[open] > summary::after { transform: translateY(-30%) rotate(-135deg); }
+details.fold[open] > summary { margin-bottom: 12px; }
+details.fold > summary:hover .card-title { color: var(--primary, #2563eb); }

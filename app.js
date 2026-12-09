@@ -978,7 +978,22 @@
     renderPreview();
   }
 
+  /* 折叠卡片：记住每个卡片的展开/收起状态（默认收起） */
+  function bindFolds() {
+    var KEY = 'quotation_app_folds_v1', saved = {};
+    try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { saved = {}; }
+    document.querySelectorAll('details.fold').forEach(function (d) {
+      var id = d.getAttribute('data-fold');
+      d.open = saved[id] === true;
+      d.addEventListener('toggle', function () {
+        saved[id] = d.open;
+        try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {}
+      });
+    });
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
+    bindFolds();
     state = loadState();
     applyPresets(state);
     bindAll();
